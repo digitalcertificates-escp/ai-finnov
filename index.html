@@ -16,6 +16,10 @@ button,select{font:inherit;min-height:42px;padding:.42rem .68rem;border-radius:.
 .viewport{overflow:auto;perspective:1600px;padding:.3rem .2rem .65rem;touch-action:pan-y}.viewport.is-zoom{touch-action:auto}
 .page{position:relative;width:min(100%,max(445px,calc((100svh - 220px) * .707)),660px);margin:auto;container-type:inline-size;background:#fff;isolation:isolate;box-shadow:0 3px 4px #09031778,3px 4px #c5bed4,6px 6px #9f92b5,8px 11px 20px #0f092c90}
 .page.zoom{width:750px}.art{width:100%;height:auto;display:block}.entry{position:absolute;background:transparent;color:#172848;border:0;border-radius:2px;padding:0 .24em;line-height:1.28;font-family:system-ui,sans-serif;font-size:clamp(11px,2.2cqw,17px);box-shadow:none;resize:none;z-index:1}.entry:hover{background:#ffffff33}.entry:focus,.entry:focus-visible{background:#fffdf1f5;outline:2px solid #5b3baa;outline-offset:0}.entry:focus::placeholder{color:#5d5271}.entry::placeholder{color:#514461;opacity:1}.entry:placeholder-shown:not(:focus){background:#ffffff35;box-shadow:inset 0 0 0 1px #7255a066}
+.reflection-note{position:absolute;margin:0;color:#43395a;font-size:clamp(10px,2.4cqw,13px);line-height:1.12;z-index:2;pointer-events:none}
+.reflection-note span{display:block}
+.reflection-note-main{position:static;margin:0;padding:.58rem 8.33% .7rem;border-top:1px solid #ece6f3;background:#fbf9ff;font-size:.81rem;line-height:1.35}
+.page-art{position:relative}
 .jump{color:transparent;position:absolute;z-index:1;border-radius:2px}.jump:hover,.jump:focus-visible{outline:2px solid #6746b2;outline-offset:1px;background:#a088d020}
 .turn-layer{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;transform-style:preserve-3d;will-change:transform;backface-visibility:hidden;box-shadow:0 5px 16px #21113f30}.turn-layer img{width:100%;height:100%;display:block}.turn-layer:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 58%,#46315c55);pointer-events:none}
 .help{margin:.65rem .15rem 0;color:var(--muted);font-size:.9rem}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -116,7 +120,7 @@ function go(i){
  front.style.setProperty('--fold-angle',dir>0?'to right':'to left');
  back.style.setProperty('--fold-angle',dir>0?'to right':'to left');
  print.alt='';print.src=previous.img;front.append(print);layer.append(front,back);
- $('page').append(layer,shadow);turn=layer;
+ $('page').querySelector('.page-art').append(layer,shadow);turn=layer;
  layer.style.transformOrigin=dir>0?'left center':'right center';
  shadow.style.transformOrigin=layer.style.transformOrigin;
  if(typeof layer.animate!=='function'){removeTurn();return;}
@@ -153,18 +157,35 @@ function render(){
  const entry=pages[index],page=$('page'),img=document.createElement('img'),accessible=document.createElement('p');img.className='art';img.src=entry.img;img.width=1191;img.height=1685;img.alt='';
  accessible.className='sr-only';accessible.textContent=entry.text;
  page.setAttribute('aria-label','Page '+(index+1)+': '+entry.title);
- page.replaceChildren(img,accessible);
+ const artboard=document.createElement('div');artboard.className='page-art';artboard.append(img,accessible);page.replaceChildren(artboard);
  if(index===pages.length-1){
   const c=document.createElement('a');c.className='certificate-link';
   c.href='https://escp.eu/executive-education/online-certificate-programmes';c.target='_blank';c.rel='noopener noreferrer';
   c.setAttribute('aria-label','Discover ESCP online certificates (opens in a new tab)');
-  c.title='Discover ESCP online certificates';place(c,[8.0151, 90.1681, 47.405, 5.7144]);page.append(c);
+  c.title='Discover ESCP online certificates';place(c,[8.0151, 90.1681, 47.405, 5.7144]);artboard.append(c);
  }
  entry.jumps.forEach(o=>{const a=document.createElement('a');a.className='jump';a.href='#page-'+o.page;a.textContent='Go to '+o.label;place(a,o.rect);
- a.addEventListener('click',e=>{e.preventDefault();openChapter(o.page-1);});page.append(a);});
+ a.addEventListener('click',e=>{e.preventDefault();openChapter(o.page-1);});artboard.append(a);});
  for(const f of entry.fields){
   const id=(index+1)+'-'+f.key,input=document.createElement(f.multi?'textarea':'input');if(!f.multi)input.type='text';input.className='entry';input.setAttribute('aria-label',f.label);input.placeholder='Type here';input.autocomplete='off';input.value=valueFor(index,f);
-  place(input,f.rect);input.addEventListener('input',()=>{feedback='';if(input.value===(notes[id]||''))delete drafts[id];else drafts[id]=input.value;saveStatus();});page.append(input);
+  const rect=[...f.rect];
+  if(f.multi){
+   const hint=document.createElement('p'),save=document.createElement('strong');
+   hint.id='reflection-note-'+id;hint.className='reflection-note';save.textContent='Save reflection';
+   input.setAttribute('aria-describedby',hint.id);
+   if(f.key==='reflection'){
+    hint.classList.add('reflection-note-main');
+    hint.append('No word limit. Select ',save,' to download your answer as a PDF later.');
+    page.append(hint);
+   }else{
+    const first=document.createElement('span'),second=document.createElement('span');
+    first.textContent='No word limit.';second.append(save,' for PDF.');hint.append(first,second);
+    if(rect[1]>70)rect[3]=4.0;
+    [hint.style.left,hint.style.top,hint.style.width]=[rect[0],rect[1]+rect[3]+.3,rect[2]].map(n=>n+'%');
+    artboard.append(hint);
+   }
+  }
+  place(input,rect);input.addEventListener('input',()=>{feedback='';if(input.value===(notes[id]||''))delete drafts[id];else drafts[id]=input.value;saveStatus();});artboard.append(input);
  }
  $('announce').textContent='Page '+(index+1)+' of '+pages.length+': '+titleFor(index);controls();
 }
