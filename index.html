@@ -21,8 +21,8 @@ button,select{font:inherit;min-height:42px;padding:.42rem .68rem;border-radius:.
 .reflection-note-main{position:static;margin:0;padding:.58rem 8.33% .7rem;border-top:1px solid #ece6f3;background:#fbf9ff;font-size:.81rem;line-height:1.35}
 .page-art{position:relative}
 #zoom[hidden]{display:none}
-.page.mobile-capstone,.page.mobile-capstone.zoom{width:100%;text-size-adjust:100%;-webkit-text-size-adjust:100%}
-.mobile-capstone .page-art{overflow:hidden}
+.page.responsive-capstone,.page.responsive-capstone.zoom{width:100%;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+.responsive-capstone .page-art{overflow:hidden}
 .capstone-brand{display:flex;align-items:center;gap:.8rem;padding:.65rem .85rem;color:white;background:#240085}
 .capstone-logo{display:block;width:116px;height:34px;position:relative;overflow:hidden;flex:none}
 .capstone-logo img{position:absolute;width:480px;max-width:none;left:-26px;top:-14px}
@@ -39,6 +39,16 @@ button,select{font:inherit;min-height:42px;padding:.42rem .68rem;border-radius:.
 .capstone-answer:focus{outline:2px solid #5b3baa;outline-offset:1px}
 .capstone-answer::placeholder{color:#645874}
 .capstone-note{margin:.5rem 0 0;color:#493b5e;font-size:.82rem;line-height:1.4}
+@media(min-width:821px){
+ .page.responsive-capstone,.page.responsive-capstone.zoom{width:min(100%,850px)}
+ .capstone-brand{padding:.8rem 1.4rem}
+ .capstone-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;padding:1.4rem}
+ .capstone-body h3,.capstone-intro,.capstone-card:last-child{grid-column:1/-1}
+ .capstone-body h3{font-size:clamp(1.65rem,3vw,2.1rem)}
+ .capstone-card{display:flex;flex-direction:column;padding:1rem}
+ .capstone-question{flex:1}
+ .capstone-answer{min-height:112px}
+}
 .jump{color:transparent;position:absolute;z-index:1;border-radius:2px}.jump:hover,.jump:focus-visible{outline:2px solid #6746b2;outline-offset:1px;background:#a088d020}
 .turn-layer{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;transform-style:preserve-3d;will-change:transform;backface-visibility:hidden;box-shadow:0 5px 16px #21113f30}.turn-layer img{width:100%;height:100%;display:block}.turn-layer:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 58%,#46315c55);pointer-events:none}
 .help{margin:.65rem .15rem 0;color:var(--muted);font-size:.9rem}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -131,9 +141,9 @@ function place(el,rect){[el.style.left,el.style.top,el.style.width,el.style.heig
 function removeTurn(){if(turn){const old=turn;turn=null;old.nextElementSibling?.classList.contains('page-turn-shadow')&&old.nextElementSibling.remove();old.remove();}}
 function go(i){
  if(!valid(i)||i===index)return;
- const previous=pages[index],dir=Math.sign(i-index),previousWasMobile=useMobileCapstone();removeTurn();index=i;
+ const previous=pages[index],dir=Math.sign(i-index),previousWasCapstone=isCapstone();removeTurn();index=i;
  feedback='';render();persist();saveStatus();$('viewport').scrollLeft=0;
- if(previousWasMobile||useMobileCapstone()||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ if(previousWasCapstone||isCapstone()||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const layer=document.createElement('div'),front=document.createElement('div'),back=document.createElement('div'),print=document.createElement('img'),shadow=document.createElement('div');
  layer.className='turn-layer';layer.setAttribute('aria-hidden','true');
  front.className='flip-face flip-front';back.className='flip-face flip-back';shadow.className='page-turn-shadow';
@@ -159,9 +169,8 @@ function go(i){
  anim.onfinish=()=>{if(turn===layer)removeTurn();};anim.oncancel=anim.onfinish;
 }
 function isCapstone(){return pages[index].fields.some(f=>f.key==='capstone-1');}
-function useMobileCapstone(){return isCapstone()&&compactSidebar.matches;}
 function controls(){
- const fits=useMobileCapstone(),zoomed=$('page').classList.contains('zoom');
+ const fits=isCapstone(),zoomed=$('page').classList.contains('zoom');
  $('viewport').classList.toggle('is-zoom',zoomed&&!fits);
  $('zoom').hidden=fits;
  $('zoom').disabled=zoomed||fits;
@@ -192,7 +201,7 @@ function bindAnswer(input,f){
   saveStatus();
  });
 }
-function renderMobileCapstone(page,entry){
+function renderResponsiveCapstone(page,entry){
  const artboard=node('div','page-art'),brand=node('div','capstone-brand'),logo=node('span','capstone-logo'),img=node('img'),body=node('div','capstone-body');
  img.src=entry.img;img.alt='ESCP';logo.append(img);
  brand.append(logo,node('span','capstone-kicker','My Capstone Project'));
@@ -222,11 +231,11 @@ function announcePage(){
  $('announce').textContent='Page '+(index+1)+' of '+pages.length+': '+titleFor(index);controls();
 }
 function render(){
- const mobile=useMobileCapstone(),frame=$('page');
- frame.classList.toggle('mobile-capstone',mobile);
- if(mobile){
+ const capstone=isCapstone(),frame=$('page');
+ frame.classList.toggle('responsive-capstone',capstone);
+ if(capstone){
   frame.setAttribute('aria-label','Page '+(index+1)+': '+pages[index].title);
-  renderMobileCapstone(frame,pages[index]);announcePage();return;
+  renderResponsiveCapstone(frame,pages[index]);announcePage();return;
  }
  const entry=pages[index],page=$('page'),img=document.createElement('img'),accessible=document.createElement('p');img.className='art';img.src=entry.img;img.width=1191;img.height=1685;img.alt='';
  accessible.className='sr-only';accessible.textContent=entry.text;
@@ -286,7 +295,7 @@ for(const [start,label] of sections){
 }
 $('sections').append(sidebarLink(pages.length-1,'Thank you'));
 $('rail').open=!compactSidebar.matches;
-compactSidebar.addEventListener('change',()=>{$('rail').open=!compactSidebar.matches;if(isCapstone()){removeTurn();render();saveStatus();}});
+compactSidebar.addEventListener('change',()=>{$('rail').open=!compactSidebar.matches;});
 function goFromFooter(i){
  if(!valid(i))return;go(i);
  $('chapterLabel').focus({preventScroll:true});$('chapterLabel').scrollIntoView({block:'start'});
