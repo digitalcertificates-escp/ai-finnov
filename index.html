@@ -132,6 +132,12 @@ button,select{font:inherit;min-height:42px;padding:.42rem .68rem;border-radius:.
 
 .paper .point{display:list-item}.reading .capstone-logo img{object-fit:contain}.study .preview{min-width:0}.study [hidden]{display:none!important}
 @media(max-width:500px){.reading .capstone-brand button{width:auto;margin-left:0;flex:1;min-height:40px;padding:.3rem .4rem}.reading .capstone-kicker{flex:1 0 52%}}
+
+.review-start{display:flex;align-items:center;justify-content:space-between;gap:.55rem 1rem;flex-wrap:wrap;margin:.1rem .2rem .75rem;padding:.7rem .85rem;border-radius:.72rem;background:#fff7dc;color:#321b69}
+.review-start p{margin:0;font-size:.92rem}.review-start strong{display:block;font-size:1.04rem}
+.review-start button,.study-next{font-weight:750;background:#f4d36f;color:#29194c;border-color:#c3a34e}.review-start button:hover,.study-next:hover{background:#ffe5a0}
+.study-next{margin-top:.65rem}.detailsBody .takeaway-text{white-space:pre-line}.study .got{box-shadow:inset 0 0 0 1px #32128a}
+@media(max-width:540px){.review-start button{width:100%}}
 </style></head>
 <body>
 <header><div class="wrap mast"><div><p class="eyebrow">AI and Financial Innovation</p><h1>My Learning Playbook</h1></div>
@@ -286,6 +292,12 @@ function renderResponsiveCapstone(page,entry){
  artboard.append(brand,body);page.replaceChildren(artboard);
 }
 function announcePage(){
+ const existing=$('review-start');if(existing)existing.remove();
+ if(index===0||index===1){
+  const panel=node('div','review-start'),copy=node('p'),start=node('button','','Start interactive review →');
+  panel.id='review-start';copy.append(node('strong','','Review your takeaways'),document.createTextNode('Open a takeaway, mark it “Got it” or “Review later”, then write your reflection.'));
+  start.type='button';start.onclick=()=>openChapter(2);panel.append(copy,start);$('viewport').before(panel);
+ }
  $('announce').textContent='Page '+(index+1)+' of '+pages.length+': '+titleFor(index);controls();
 }
 const studyKey='escp-finnov-study-v1';
@@ -304,7 +316,9 @@ function studySession(body,items,m,c){
  const root=node('section','study'),bar=node('div','meter'),fill=node('div'),count=node('strong'),all=node('button','','Expand all'),review=node('button'),actions=node('div','studyActions'),tip=node('p','studyTip','Open each point, then choose Got it or Review later.'),status=node('div','studyStatus');
  root.setAttribute('aria-label','Takeaway practice');status.setAttribute('role','status');
  bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','Chapter takeaway progress');bar.setAttribute('aria-valuemin','0');bar.append(fill);actions.append(count,all,review);root.append(actions,bar,tip);body.append(root);
- const cards=[];
+ const cards=[], summaries=[];
+ const nextStep=node('button','study-next','Write my reflection');nextStep.type='button';nextStep.hidden=true;
+ nextStep.onclick=()=>body.querySelector('.reflect textarea')?.focus();
  function update(){
   const done=cards.filter((_,i)=>state[i]==='done').length,flagged=cards.filter((_,i)=>state[i]==='later').length;
   count.textContent=done+' of '+cards.length+' complete';
@@ -314,13 +328,17 @@ function studySession(body,items,m,c){
   cards.forEach((card,i)=>{
    const done=state[i]==='done',later=state[i]==='later';
    card.dataset.state=state[i]||'';
+   if(summaries[i].reveal){
+    const value=card.open?summaries[i].title:summaries[i].preview;
+    if(summaries[i].label.textContent!==value)summaries[i].label.textContent=value;
+   }
    card.querySelector('.disc').textContent=done?'✓':later?'↻':String(i+1).padStart(2,'0');
    card.querySelector('.disc').setAttribute('aria-label','Point '+(i+1)+(done?', complete':later?', marked for review':''));
    card.querySelector('.got').setAttribute('aria-pressed',done);
    card.querySelector('.later').setAttribute('aria-pressed',later);
   });
   status.textContent=done===cards.length?'Chapter complete. What stood out to you?':flagged?flagged+(flagged===1?' point marked for review.':' points marked for review.'):'';
-  status.classList.toggle('success',done===cards.length);
+  status.classList.toggle('success',done===cards.length);nextStep.hidden=done!==cards.length;
  }
  function focusCard(i){
   cards.forEach((x,n)=>x.open=i===n);
@@ -340,6 +358,10 @@ function studySession(body,items,m,c){
  }
  groups.forEach(([first,...rest],i)=>{
   const card=node('details','lesson'),summary=node('summary'),label=node('span','preview',first.text),panel=node('div','detailsBody'),buttons=node('div','choices'),yes=node('button','got','Got it'),later=node('button','later','Review later');
+  const reveal=rest.length===0;
+  const cues=key==='1.1'?['Define the business model','Map it with the Business Model Canvas','Start with the customer','Spot the common traps']:[];
+  summaries.push({reveal,label,preview:cues[i]||first.text,title:cues[i]||'Takeaway '+(i+1)});
+  if(reveal)panel.append(node('p','takeaway-text',first.text));
   cards.push(card);summary.append(node('span','disc'),label,node('span','chev','⌄'));
   if(!first.head)label.classList.add('sentence');
   rest.forEach(t=>panel.append(para(t)));
@@ -347,10 +369,9 @@ function studySession(body,items,m,c){
   buttons.append(yes,later);panel.append(buttons);card.append(summary,panel);root.append(card);
   card.ontoggle=update;
  });
- root.append(status);
+ root.append(status,nextStep);
  all.onclick=()=>{const show=!cards.every(a=>a.open);cards.forEach(a=>a.open=show);update()};
  review.onclick=()=>focusCard(cards.findIndex((_,i)=>state[i]==='later'));
- const next=cards.findIndex((_,i)=>!state[i]);if(next>=0)cards[next].open=true;
  update();
 }
 
@@ -564,6 +585,11 @@ $('downloadPdf').addEventListener('click',()=>{
  }catch{feedback='Could not create the PDF. Your saved answers are unchanged.';saveStatus();}
 });
 
+const chapterLink=location.hash.match(/^#chapter-(\d+)-(\d+)$/);
+if(chapterLink){
+ const found=chapterNumbers.findIndex(n=>n&&n[0]===Number(chapterLink[1])&&n[1]===Number(chapterLink[2]));
+ if(valid(found))index=found;
+}
 render();persist();saveStatus();
 })().catch(err=>{
  const status=document.getElementById('load-status');
